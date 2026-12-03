@@ -1,0 +1,702 @@
+---
+// The village: the home page, and the whole resume in one view
+// (docs/town-resume/plan.md). Every resume entry is a place with an
+// always-visible label read from src/content/; clicking an entry goes to it
+// on the plain index.
+//
+// The places are written once, as one list in priority order. CSS lays that
+// list out as a map on wide screens and as a vertical street on phones, and
+// screen readers read it in order. The art is decoration and hidden from them.
+//
+// Works without JavaScript. village.ts only adds the optional character pick.
+import PlaceArt from './PlaceArt.astro';
+import Figure from './Figure.astro';
+import { VISITORS } from '../../lib/characters';
+import {
+  entryAnchor,
+  formatPeriod,
+  getFeaturedProjects,
+  getProfile,
+  getPublished,
+  placeOf,
+  url,
+  type Place,
+} from '../../lib/content';
+import type { CollectionEntry } from 'astro:content';
+
+const profile = await getProfile();
+const featured = await getFeaturedProjects(); // also enforces the three-featured cap
+const [projects, experience, books, hobbies, tastes, notes] = await Promise.all([
+  getPublished('projects'),
+  getPublished('experience'),
+  getPublished('books'),
+  getPublished('hobbies'),
+  getPublished('tastes'),
+  getPublished('notes'),
+]);
+
+interface Item {
+  title: string;
+  line?: string;
+  href: string;
+}
+
+const projectItem = (p: CollectionEntry<'projects'>): Item => ({
+  title: p.data.title,
+  line: p.data.summary,
+  href: url(`/map/#${entryAnchor('projects', p.id)}`),
+});
+/** "2015–2017", "2024–present", or "Expected 2026": short enough for a label. */
+const years = (d: CollectionEntry<'experience'>['data']) => {
+  const start = d.date.getUTCFullYear();
+  if (d.expected) return `Expected ${start}`;
+  if (d.kind === 'education' && !d.end) return `${start}`;
+  const end = d.end ? d.end.getUTCFullYear() : 'present';
+  return start === end ? `${start}` : `${start}–${end}`;
+};
+const experienceItem = (e: CollectionEntry<'experience'>): Item => ({
+  title: e.data.title,
+  line: `${e.data.org} · ${years(e.data)}`,
+  href: url(`/map/#${entryAnchor('experience', e.id)}`),
+});
+
+// A project gets a landmark when it carries `newsroom`, or is featured and has
+// a place-tag. Every other published project goes to the forge.
+const landmarkOf = (p: CollectionEntry<'projects'>): Place | undefined => {
+  const place = placeOf(p.data.tags);
+  if (place === 'newsroom') return place;
+  return place && featured.some((f) => f.id === p.id) ? place : undefined;
+};
+const itemsAt = (place: Place): Item[] => [
+  ...projects.filter((p) => landmarkOf(p) === place).map(projectItem),
+  ...experience.filter((e) => placeOf(e.data.tags) === place).map(experienceItem),
+];
+const forge = projects.filter((p) => !landmarkOf(p)).map(projectItem);
+
+// Resume places, in priority order: this order is the layout's center-out
+// order, the keyboard order, and the phone street's order.
+const RANKED: Place[] = ['office', 'cinema', 'clocktower', 'market', 'newsroom', 'school', 'station'];
+const places = RANKED.map((place) => ({ place, items: itemsAt(place) })).filter((p) => p.items.length > 0);
+
+// The places that aren't resume entries sit on the edge of town.
+const map = (section: string) => url(`/map/#${section}`);
+const outskirts = [
+  { place: 'library', name: 'Library', holds: 'Books', href: books.length ? map('books') : null },
+  { place: 'garden', name: 'Garden', holds: 'Hobbies', href: hobbies.length ? map('hobbies') : null },
+  {
+    place: 'house',
+    name: 'Pixel house',
+    holds: 'Food, music, shows, notes',
+    href: tastes.length ? map('tastes') : notes.length ? map('notes') : null,
+  },
+  { place: 'forge', name: 'Forge', holds: 'More projects', href: forge.length ? map('projects') : null },
+  { place: 'mailbox', name: 'Mailbox', holds: 'Contact', href: null },
+  { place: 'lot', name: 'Empty lot', holds: 'Art studio', href: null },
+] as const;
+const openOutskirts = outskirts.filter((o) => o.href);
+const soon = outskirts.filter((o) => !o.href);
+
+// The town sign.
+const degree = experience.find((e) => e.data.kind === 'education');
+const contact = profile.links.find((l) => /linkedin/i.test(l.label)) ?? profile.links[0];
+
+// Words painted on the art, taken from the content so the art never says
+// something the labels don't.
+const captions: Partial<Record<Place, string>> = {
+  newsroom: projects.find((p) => landmarkOf(p) === 'newsroom')?.data.title,
+  school: degree ? `${degree.data.date.getUTCFullYear()}` : undefined,
+};
+---
+
+<div class="town" data-town>
+  <nav class="links" aria-label="Shortcuts">
+    <a href={url('/map/')}>Plain résumé</a>
+  </nav>
+
+  <main id="main">
+    <header class="sign">
+      <h1>{profile.name}</h1>
+      <p class="tagline">{profile.tagline}</p>
+      <p class="sign-meta">
+        {
+          degree && (
+            <span>
+              {degree.data.title}, {degree.data.org} · {formatPeriod(degree.data)}
+            </span>
+          )
+        }
+        {contact && <a href={contact.url} rel="me">{contact.label}</a>}
+      </p>
+      {
+        profile.skills.length > 0 && (
+          <div class="signboard">
+            <a class="label-title" href={map('skills')}>
+              Skills<span class="go" aria-hidden="true"> →</span>
+            </a>{' '}
+            <span>{profile.skills.flatMap((s) => s.items).join(' · ')}</span>
+            {profile.languages.length > 0 && <span class="languages">{profile.languages.join(' · ')}</span>}
+          </div>
+        )
+      }
+    </header>
+
+    <section class="map" aria-labelledby="map-title">
+      <h2 id="map-title" class="visually-hidden">The town: places in order of importance</h2>
+
+      <div class="grid">
+        <!-- The square: where the picked character stands. The button is the only
+             thing here a keyboard reaches, and village.ts reveals it. -->
+        <div class="square" data-square>
+          <div class="walkers" aria-hidden="true">
+            {
+              VISITORS.map((c) => (
+                <div class="walker" data-walker={c.id} style={`--c:${c.color}`} hidden>
+                  <span class="walker-shadow" />
+                  {c.walk ? (
+                    <span
+                      class="walker-sprite"
+                      style={
+                        `--ratio:${c.walk.cell[0]}/${c.walk.cell[1]};--cols:${c.walk.cols};` +
+                        `--rows:${c.walk.rows};--sheet:url('${c.walk.src}')`
+                      }
+                    />
+                  ) : (
+                    <Figure class="walker-sprite" />
+                  )}
+                </div>
+              ))
+            }
+          </div>
+          <button type="button" class="pick-button" data-pick-open aria-expanded="false" hidden>
+            Pick a character for your visit
+          </button>
+
+          <form class="pick" data-pick aria-labelledby="pick-title" hidden>
+            <h3 id="pick-title">Pick a character</h3>
+            <fieldset>
+              <legend class="visually-hidden">Characters</legend>
+              <div class="pick-options">
+                {
+                  VISITORS.map((c) => (
+                    <label class="pick-option" style={`--c:${c.color}`}>
+                      <input type="radio" name="character" value={c.id} />
+                      {c.portrait ? (
+                        <img
+                          class="pick-figure"
+                          src={c.portrait.src}
+                          width={c.portrait.w}
+                          height={c.portrait.h}
+                          alt={c.description}
+                        />
+                      ) : (
+                        <Figure class="pick-figure pick-placeholder" />
+                      )}
+                      <span>{c.name}</span>
+                    </label>
+                  ))
+                }
+              </div>
+            </fieldset>
+            <div class="pick-actions">
+              <button type="submit" class="pick-confirm" data-pick-confirm disabled>Choose</button>
+              <button type="button" class="pick-cancel" data-pick-cancel>Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <ol class="places" role="list">
+          {
+            places.map((entry) => (
+                <li
+                  class:list={['place', entry.items.length === 1 ? 'is-single' : 'is-multi']}
+                  data-place={entry.place}
+                >
+                  <PlaceArt place={entry.place} caption={captions[entry.place]} />
+                  <div class="label">
+                    {entry.items.length === 1 ? (
+                      <>
+                        <a class="label-title" href={entry.items[0].href}>
+                          {entry.items[0].title}
+                          <span class="go" aria-hidden="true"> →</span>
+                        </a>
+                        {entry.items[0].line && <span class="label-line">{entry.items[0].line}</span>}
+                      </>
+                    ) : (
+                      <ul role="list">
+                        {entry.items.map((it) => (
+                          <li>
+                            <a class="label-title" href={it.href}>
+                              {it.title}
+                              <span class="go" aria-hidden="true"> →</span>
+                            </a>
+                            {it.line && <span class="label-line">{it.line}</span>}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </li>
+            ))
+          }
+        </ol>
+      </div>
+
+      {
+        openOutskirts.length > 0 && (
+          <ol class="outskirts" role="list">
+            {openOutskirts.map((o) => (
+              <li class="outpost" data-place={o.place}>
+                <PlaceArt place={o.place} />
+                <a class="label-title" href={o.href}>
+                  {o.name}
+                  <span class="outpost-holds">{o.holds}</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+      {
+        soon.length > 0 && (
+          <p class="soon">
+            Still being built: {soon.map((o) => `${o.name.toLowerCase()} (${o.holds.toLowerCase()})`).join(', ')}.
+          </p>
+        )
+      }
+    </section>
+  </main>
+</div>
+
+<script>
+  import './village';
+</script>
+
+<style>
+  .town {
+    min-height: 100svh;
+    background: linear-gradient(#bfe3f5, #f3ecd9 28%, #dbe8c4 28.5%, #c9dcaa);
+    color: var(--fg);
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .links {
+    position: fixed;
+    top: 0.6rem;
+    right: 0.75rem;
+    z-index: 20;
+    padding: 0.3rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    font-size: 0.9rem;
+  }
+
+  /* ---------- The town sign ---------- */
+  .sign {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0.6rem 9rem 0.5rem 1rem;
+  }
+  @media (min-width: 72rem) {
+    /* Name and tagline on the left, degree and contact on the right. */
+    .sign {
+      display: grid;
+      grid-template-columns: 1fr minmax(0, 34rem);
+      grid-template-areas: 'name board' 'tagline board' 'meta board';
+      align-items: start;
+      column-gap: 1.5rem;
+    }
+    .sign h1 {
+      grid-area: name;
+    }
+    .tagline {
+      grid-area: tagline;
+    }
+    .sign-meta {
+      grid-area: meta;
+    }
+    .signboard {
+      grid-area: board;
+      margin-top: 0;
+    }
+  }
+  .sign h1 {
+    margin: 0;
+    font-size: 1.75rem;
+    line-height: 1.15;
+  }
+  .tagline {
+    margin: 0.15rem 0 0;
+  }
+  /* The skills signboard: a paper plate in a wooden frame. */
+  .signboard {
+    margin-top: 0.5rem;
+    padding: 0.35rem 0.75rem;
+    border: 4px solid #8b5e34;
+    border-radius: 0.5rem;
+    background: #fffdf7;
+    line-height: 1.4;
+  }
+  .languages {
+    display: block;
+    color: var(--muted);
+  }
+  .sign-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+  }
+
+  /* ---------- Places (shared by every layout) ---------- */
+  .map {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 0 1rem 0.75rem;
+  }
+  .places,
+  .outskirts,
+  .label ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .place {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    box-shadow: 0 4px 12px rgb(40 50 20 / 0.18);
+    overflow: hidden;
+  }
+  .label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.35rem 0.7rem 0.5rem;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .label-title {
+    font-weight: 700;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .label-title:hover,
+  .label-title:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .label-line {
+    color: var(--muted);
+  }
+  .is-multi .label-line {
+    display: block;
+    margin-bottom: 0.15rem;
+  }
+  /* A visible sign that a title goes somewhere. */
+  .go {
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .place:hover {
+    box-shadow: 0 6px 16px rgb(40 50 20 / 0.28);
+  }
+  .soon {
+    margin: 0.5rem 0 0;
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  /* A place with one entry: the whole card is its link's target. */
+  .is-single .label-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .is-single:has(.label-title:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* A place with several entries: each title is its own link, at least 24px tall. */
+  .is-multi .label-title {
+    display: inline-block;
+    min-height: 1.5rem;
+  }
+
+  .outpost {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    --art-h: 2.25rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
+    font-size: 1rem;
+    line-height: 1.25;
+  }
+  .outpost .label-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .outpost-closed {
+    color: var(--muted);
+  }
+  .outpost :global(.place-art) {
+    flex: none;
+    width: 2.75rem;
+    border-radius: 0.3rem;
+  }
+  .outpost :global(.painted) {
+    display: none;
+  }
+  .outpost-holds {
+    display: block;
+    font-weight: 400;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  /* ---------- The square and the character pick ---------- */
+  .square {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    min-height: 7rem;
+  }
+  .walkers {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 6.5rem;
+  }
+  /* No character picked yet: the square holds only the button. */
+  .walkers:not(:has(.walker:not([hidden]))) {
+    display: none;
+  }
+  .walker {
+    position: relative;
+    height: 100%;
+    color: var(--c);
+  }
+  .walker[hidden] {
+    display: none;
+  }
+  .walker-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: -0.3rem;
+    width: 4rem;
+    height: 0.9rem;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(20 40 10 / 0.4), rgb(20 40 10 / 0));
+  }
+  .walker :global(.walker-sprite) {
+    position: relative;
+    display: block;
+    height: 100%;
+    aspect-ratio: var(--ratio, 3 / 4);
+    background: var(--sheet) 0 0 / calc(var(--cols) * 100%) calc(var(--rows) * 100%) no-repeat;
+  }
+  .pick-button,
+  .pick-confirm,
+  .pick-cancel {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 0.35rem 1rem;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .pick-button {
+    border: 2px solid var(--accent);
+    background: var(--bg);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .pick-button[hidden] {
+    display: none;
+  }
+  .pick-button:focus-visible,
+  .pick-confirm:focus-visible,
+  .pick-cancel:focus-visible {
+    outline: 3px solid var(--fg);
+    outline-offset: 2px;
+  }
+  /* Not a modal: the town stays usable while the pick is open. */
+  .pick {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 50%;
+    z-index: 15;
+    width: min(22rem, 92vw);
+    translate: -50% 0;
+    padding: 0.75rem 1rem 0.9rem;
+    border-radius: 1rem;
+    background: var(--bg);
+    box-shadow: 0 10px 30px rgb(15 23 42 / 0.3);
+    text-align: center;
+  }
+  .pick[hidden] {
+    display: none;
+  }
+  .pick h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+  }
+  .pick fieldset {
+    border: 0;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+  .pick-options {
+    display: flex;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+  .pick-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.4rem 0.6rem;
+    border: 2px solid var(--line);
+    border-radius: 0.75rem;
+    cursor: pointer;
+    font-size: 0.875rem;
+  }
+  .pick-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pick-option:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .pick-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .pick-option :global(.pick-figure) {
+    display: block;
+    width: auto;
+    height: 5.5rem;
+  }
+  .pick-option :global(.pick-placeholder) {
+    width: 4rem;
+    color: var(--c);
+  }
+  .pick-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .pick-confirm {
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+  .pick-confirm:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .pick-cancel {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+  }
+
+  /* ---------- Phones: the vertical street ---------- */
+  .grid,
+  .places {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .outskirts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+  }
+  @media (max-width: 39.99rem) {
+    .sign {
+      padding-right: 1rem;
+      padding-top: 3rem;
+    }
+    .square {
+      min-height: 0;
+    }
+  }
+
+  /* ---------- Wide screens: the map ---------- */
+  @media (min-width: 40rem) {
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-areas:
+        'office square cinema'
+        'clocktower market newsroom'
+        'school school station';
+      gap: 0.6rem;
+    }
+    .places {
+      display: contents;
+    }
+    .square {
+      grid-area: square;
+    }
+    .outskirts {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+  @media (min-width: 72rem) {
+    .grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-areas:
+        'newsroom school school station station'
+        'cinema office square clocktower market';
+    }
+    .outskirts {
+      grid-template-columns: repeat(6, 1fr);
+    }
+  }
+  @media (min-width: 40rem) {
+    .place[data-place='office'] {
+      grid-area: office;
+    }
+    .place[data-place='cinema'] {
+      grid-area: cinema;
+    }
+    .place[data-place='clocktower'] {
+      grid-area: clocktower;
+    }
+    .place[data-place='market'] {
+      grid-area: market;
+    }
+    .place[data-place='newsroom'] {
+      grid-area: newsroom;
+    }
+    .place[data-place='school'] {
+      grid-area: school;
+    }
+    .place[data-place='station'] {
+      grid-area: station;
+    }
+  }
+</style>

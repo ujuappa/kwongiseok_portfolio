@@ -1,7 +1,7 @@
 ---
 title: Imprint Success DNA
 date: 2025-11-01
-tags: [node.js, backend, hackathon]
+tags: [clocktower, node.js, backend, hackathon]
 summary: A personalized scheduling platform that took third place at the BYU–Idaho Hackathon.
 featured: true
 links:

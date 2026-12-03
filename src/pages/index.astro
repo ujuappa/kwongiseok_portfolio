@@ -1,12 +1,12 @@
 ---
-// Home: the fall. The plain index at /map/ is the text-first alternative.
+// Home: the village. The plain index at /map/ is the text-first alternative.
 import Base from '../layouts/Base.astro';
-import Fall from '../scenes/fall/Fall.astro';
+import Village from '../scenes/village/Village.astro';
 import { getProfile } from '../lib/content';
 
 const profile = await getProfile();
 ---
 
 <Base title={profile.name} description={profile.tagline}>
-  <Fall />
+  <Village />
 </Base>

@@ -1,0 +1,292 @@
+---
+// The drawing for one village place: flat, original vector art drawn in code
+// (village style: not pixel art, except the pixel house, which is chunky on
+// purpose). Decoration only: hidden from screen readers, and any words painted
+// on it repeat what the place's label already says (docs/town-resume/plan.md).
+//
+// Landmarks are wide banners (viewBox 240×40) across the top of their card.
+// The outskirts are small icons (viewBox 44×36).
+interface Props {
+  place: string;
+  /** Short painted text taken from the content, such as the newspaper's name or a year. */
+  caption?: string;
+}
+const { place, caption } = Astro.props;
+
+const OUTSKIRTS = new Set(['library', 'garden', 'house', 'forge', 'mailbox', 'lot']);
+const small = OUTSKIRTS.has(place);
+
+// Palette, shared by every drawing so the village reads as one place.
+const C = {
+  wall: '#f3e3c3',
+  wallDark: '#e2cba0',
+  roof: '#c2410c',
+  roofDark: '#9a3412',
+  slate: '#475569',
+  wood: '#8b5e34',
+  woodDark: '#5c3d22',
+  glass: '#bfdbfe',
+  lit: '#fde68a',
+  green: '#4d7c0f',
+  leaf: '#65a30d',
+  ink: '#3b2f2f',
+  paper: '#fffdf7',
+  sky: '#dbeafe',
+};
+---
+
+<div class:list={['place-art', small ? 'is-small' : 'is-banner']} data-art={place} aria-hidden="true">
+  {
+    small ? (
+      <svg viewBox="0 0 44 36" preserveAspectRatio="xMidYMax meet" focusable="false">
+        {place === 'library' && (
+          <g>
+            <path d="M4 14 L22 4 L40 14 Z" fill={C.slate} />
+            <rect x="6" y="14" width="32" height="20" fill={C.wall} />
+            {[10, 17, 24, 31].map((x) => <rect x={x} y="16" width="3" height="16" fill={C.wallDark} />)}
+            <rect x="4" y="33" width="36" height="3" fill={C.wallDark} />
+          </g>
+        )}
+        {place === 'garden' && (
+          <g>
+            <rect x="0" y="28" width="44" height="8" fill={C.green} />
+            {[6, 15, 24, 33].map((x, i) => (
+              <g>
+                <path d={`M${x + 2} 28 V18`} stroke={C.green} stroke-width="2" />
+                <circle cx={x + 2} cy="16" r="4" fill={['#f472b6', '#facc15', '#fb923c', '#a78bfa'][i]} />
+                <circle cx={x + 2} cy="16" r="1.5" fill={C.lit} />
+              </g>
+            ))}
+          </g>
+        )}
+        {place === 'house' && (
+          // The pixel house: drawn in chunky 4-unit blocks on purpose.
+          <g shape-rendering="crispEdges">
+            <rect x="8" y="16" width="28" height="20" fill="#7dd3fc" />
+            <rect x="12" y="12" width="20" height="4" fill="#ef4444" />
+            <rect x="16" y="8" width="12" height="4" fill="#ef4444" />
+            <rect x="4" y="16" width="36" height="4" fill="#dc2626" />
+            <rect x="12" y="24" width="8" height="8" fill={C.lit} />
+            <rect x="24" y="24" width="8" height="12" fill="#1e3a8a" />
+          </g>
+        )}
+        {place === 'forge' && (
+          <g>
+            <rect x="4" y="10" width="36" height="26" fill={C.wallDark} />
+            <path d="M2 12 L22 2 L42 12 Z" fill={C.slate} />
+            <rect x="30" y="0" width="6" height="10" fill={C.slate} />
+            <rect x="10" y="20" width="14" height="16" fill={C.ink} />
+            <path d="M13 34 Q17 22 21 34 Z" fill="#f97316" />
+            <path d="M26 28 H38 L36 31 H30 L31 36 H27 Z" fill={C.ink} />
+          </g>
+        )}
+        {place === 'mailbox' && (
+          <g>
+            <rect x="20" y="20" width="4" height="16" fill={C.wood} />
+            <path d="M10 22 V14 Q10 8 17 8 H34 V22 Z" fill="#2563eb" />
+            <rect x="34" y="8" width="2" height="10" fill={C.roof} />
+            <rect x="36" y="8" width="5" height="4" fill={C.roof} />
+          </g>
+        )}
+        {place === 'lot' && (
+          <g>
+            <rect x="0" y="30" width="44" height="6" fill={C.leaf} />
+            <rect x="20" y="14" width="3" height="18" fill={C.wood} />
+            <rect x="10" y="6" width="24" height="12" rx="1" fill={C.paper} stroke={C.wood} stroke-width="1.5" />
+            <path d="M14 10 H30 M14 14 H26" stroke={C.slate} stroke-width="1.5" />
+          </g>
+        )}
+      </svg>
+    ) : (
+      <svg viewBox="0 0 240 40" preserveAspectRatio="xMidYMax meet" focusable="false">
+        {place === 'newsroom' && (
+          // A newspaper in the front window; the press's chimney puffs on the roof.
+          <g>
+            <rect x="30" y="8" width="180" height="32" fill={C.wallDark} />
+            <path d="M24 10 H216 L208 2 H32 Z" fill={C.slate} />
+            <rect x="178" y="0" width="10" height="8" fill={C.slate} />
+            <circle cx="192" cy="2" r="3" fill="#e5e7eb" />
+            <circle cx="199" cy="0" r="2.5" fill="#e5e7eb" />
+            <rect x="62" y="13" width="116" height="25" fill={C.paper} stroke={C.ink} stroke-width="1" />
+            <text x="120" y="21" text-anchor="middle" font-size="7" font-weight="700" fill={C.ink} font-family="Georgia, serif">
+              {caption ?? 'The Daily'}
+            </text>
+            <path d="M68 24 H172" stroke={C.ink} stroke-width="0.8" />
+            <path d="M68 28 H116 M68 31 H116 M68 34 H108 M124 28 H172 M124 31 H172 M124 34 H160" stroke={C.slate} stroke-width="1.2" />
+            <rect x="36" y="16" width="20" height="24" fill={C.woodDark} />
+            <rect x="184" y="16" width="20" height="14" fill={C.glass} />
+          </g>
+        )}
+        {place === 'cinema' && (
+          // A marquee with bulbs and one seat glowing with vibration lines.
+          <g>
+            <rect x="20" y="16" width="200" height="24" fill="#7f1d1d" />
+            <rect x="40" y="2" width="160" height="16" rx="2" fill={C.ink} />
+            {Array.from({ length: 16 }, (_, i) => (
+              <circle cx={46 + i * 9.9} cy="4.5" r="1.4" fill={C.lit} />
+            ))}
+            <text x="120" y="14.5" text-anchor="middle" font-size="7" font-weight="700" fill={C.lit} letter-spacing="0.5">
+              NOW SHOWING · FEEL THE MOVIE
+            </text>
+            <rect x="96" y="22" width="48" height="18" fill="#1c1917" />
+            <g class="seat">
+              <rect x="110" y="28" width="20" height="9" rx="2" fill="#dc2626" />
+              <rect x="112" y="24" width="16" height="6" rx="2" fill="#ef4444" />
+            </g>
+            <path d="M104 26 Q101 30 104 34 M100 24 Q96 30 100 36 M136 26 Q139 30 136 34 M140 24 Q144 30 140 36" stroke={C.lit} stroke-width="1.2" fill="none" class="buzz" />
+          </g>
+        )}
+        {place === 'clocktower' && (
+          // Town hall: a clock tower whose face is a calendar, and a third-place ribbon.
+          <g>
+            <rect x="40" y="24" width="160" height="16" fill={C.wall} />
+            <path d="M34 26 H206 L196 18 H44 Z" fill={C.roof} />
+            <rect x="102" y="0" width="36" height="40" fill={C.wallDark} />
+            <rect x="106" y="4" width="28" height="22" rx="2" fill={C.paper} stroke={C.ink} stroke-width="1" />
+            <rect x="106" y="4" width="28" height="5" fill={C.roof} />
+            {[0, 1, 2, 3].flatMap((c) =>
+              [0, 1, 2].map((r) => (
+                <rect x={109 + c * 6} y={11 + r * 5} width="4" height="3" fill={c === 2 && r === 1 ? C.roof : '#cbd5e1'} />
+              )),
+            )}
+            <rect x="114" y="30" width="12" height="10" fill={C.woodDark} />
+            <circle cx="160" cy="31" r="5" fill="#b45309" />
+            <text x="160" y="33.5" text-anchor="middle" font-size="6.5" font-weight="700" fill={C.paper}>3</text>
+            <path d="M157 35 L155 40 L158 38.5 L160 40 L162 38.5 L165 40 L163 35" fill="#2563eb" />
+            {[56, 76, 176].map((x) => <rect x={x} y="28" width="10" height="8" fill={C.glass} />)}
+          </g>
+        )}
+        {place === 'market' && (
+          // A stall: crumpled spreadsheets go into a sorting machine and come out as neat cards.
+          <g>
+            <path d="M30 4 H210 V12 H30 Z" fill={C.paper} />
+            {Array.from({ length: 9 }, (_, i) => <rect x={30 + i * 20} y="4" width="10" height="8" fill={C.roof} />)}
+            <path d="M30 12 Q35 16 40 12 Q45 16 50 12 Q55 16 60 12 Q65 16 70 12 Q75 16 80 12 Q85 16 90 12 Q95 16 100 12 Q105 16 110 12 Q115 16 120 12 Q125 16 130 12 Q135 16 140 12 Q145 16 150 12 Q155 16 160 12 Q165 16 170 12 Q175 16 180 12 Q185 16 190 12 Q195 16 200 12 Q205 16 210 12" fill={C.roof} />
+            <rect x="30" y="34" width="180" height="6" fill={C.wood} />
+            <g fill="#a7f3d0" stroke="#047857" stroke-width="0.8">
+              <path d="M52 34 L48 26 L56 22 L62 28 L58 34 Z" />
+              <path d="M62 34 L60 27 L68 24 L72 30 L69 34 Z" />
+              <path d="M44 34 L42 29 L49 28 L51 34 Z" />
+            </g>
+            <rect x="98" y="18" width="40" height="16" rx="2" fill={C.slate} />
+            <circle cx="108" cy="26" r="3" fill={C.lit} />
+            <circle cx="118" cy="26" r="3" fill="#86efac" />
+            <circle cx="128" cy="26" r="3" fill="#fca5a5" />
+            <path d="M74 27 H94 M90 24 L95 27 L90 30" stroke={C.ink} stroke-width="1.2" fill="none" />
+            <path d="M142 27 H160 M156 24 L161 27 L156 30" stroke={C.ink} stroke-width="1.2" fill="none" />
+            {[0, 1, 2].map((i) => (
+              <g>
+                <rect x={166 + i * 12} y={22 - i * 2} width="10" height="12" rx="1" fill={C.paper} stroke={C.ink} stroke-width="0.8" />
+                <path d={`M${168 + i * 12} ${26 - i * 2} H${174 + i * 12} M${168 + i * 12} ${29 - i * 2} H${172 + i * 12}`} stroke={C.slate} stroke-width="0.8" />
+              </g>
+            ))}
+          </g>
+        )}
+        {place === 'office' && (
+          // Three lit windows: a meeting table, a desk with a laptop and phone, a shelf of equipment.
+          <g>
+            <rect x="24" y="6" width="192" height="34" fill={C.slate} />
+            <rect x="20" y="2" width="200" height="5" fill="#334155" />
+            {[34, 96, 158].map((x) => (
+              <rect x={x} y="11" width="48" height="24" fill={C.lit} />
+            ))}
+            <rect x="42" y="25" width="32" height="3" fill={C.wood} />
+            <rect x="46" y="28" width="2" height="7" fill={C.wood} />
+            <rect x="68" y="28" width="2" height="7" fill={C.wood} />
+            <circle cx="44" cy="21" r="2.5" fill={C.ink} />
+            <circle cx="58" cy="20" r="2.5" fill={C.ink} />
+            <circle cx="72" cy="21" r="2.5" fill={C.ink} />
+            <rect x="102" y="28" width="36" height="3" fill={C.wood} />
+            <path d="M108 28 L111 19 H125 L122 28 Z" fill="#334155" />
+            <rect x="128" y="21" width="5" height="7" rx="1" fill="#334155" />
+            <rect x="129" y="22" width="3" height="5" fill={C.glass} />
+            <rect x="162" y="19" width="40" height="2" fill={C.wood} />
+            <rect x="162" y="28" width="40" height="2" fill={C.wood} />
+            {[166, 176, 186, 194].map((x, i) => <rect x={x} y={i % 2 ? 13 : 14} width="7" height={i % 2 ? 6 : 5} fill={['#60a5fa', '#94a3b8', '#f87171', '#94a3b8'][i]} />)}
+            {[166, 178, 190].map((x) => <rect x={x} y="23" width="9" height="5" fill="#94a3b8" />)}
+          </g>
+        )}
+        {place === 'school' && (
+          // A schoolhouse with a bell and a graduation banner; one room per entry.
+          <g>
+            <rect x="24" y="14" width="192" height="26" fill="#b91c1c" />
+            <path d="M18 16 H222 L208 6 H32 Z" fill={C.slate} />
+            <rect x="112" y="0" width="16" height="8" fill={C.wall} />
+            <path d="M116 7 Q120 1 124 7 Z" fill="#ca8a04" />
+            <rect x="96" y="9" width="48" height="8" fill={C.paper} />
+            <text x="120" y="15.5" text-anchor="middle" font-size="6.5" font-weight="700" fill={C.ink}>
+              CLASS OF {caption ?? ''}
+            </text>
+            <rect x="34" y="21" width="34" height="15" fill="#14532d" />
+            <path d="M38 25 H50 M38 29 L44 33 L50 26 M54 25 Q58 23 62 27 Q58 31 62 33" stroke="#e5e7eb" stroke-width="0.9" fill="none" />
+            <rect x="78" y="21" width="28" height="15" fill={C.lit} />
+            <path d="M84 33 L87 25 H99 L96 33 Z" fill="#334155" />
+            <rect x="134" y="21" width="28" height="15" fill={C.lit} />
+            <rect x="139" y="25" width="8" height="10" fill="#fb923c" />
+            <rect x="149" y="26" width="8" height="9" fill="#60a5fa" />
+            <rect x="172" y="21" width="34" height="15" fill={C.glass} />
+            <rect x="114" y="26" width="12" height="14" fill={C.woodDark} />
+          </g>
+        )}
+        {place === 'station' && (
+          // A station canopy, a departures board, and the rails.
+          <g>
+            <rect x="0" y="37" width="240" height="3" fill={C.wood} />
+            {Array.from({ length: 16 }, (_, i) => <rect x={4 + i * 15} y="35" width="3" height="5" fill={C.woodDark} />)}
+            <path d="M30 8 H210 L200 2 H40 Z" fill={C.green} />
+            <rect x="30" y="8" width="180" height="26" fill={C.wall} />
+            {[46, 190].map((x) => <rect x={x} y="8" width="4" height="26" fill={C.woodDark} />)}
+            <rect x="80" y="12" width="80" height="18" rx="1.5" fill="#1f2937" />
+            <path d="M86 18 H124 M130 18 H154 M86 24 H118 M130 24 H154" stroke="#fbbf24" stroke-width="2" />
+            <circle cx="180" cy="20" r="6" fill={C.paper} stroke={C.ink} stroke-width="1" />
+            <path d="M180 16 V20 L183 22" stroke={C.ink} stroke-width="1" fill="none" />
+          </g>
+        )}
+      </svg>
+    )
+  }
+</div>
+
+<style>
+  .place-art {
+    position: relative;
+    flex: none;
+    background: linear-gradient(#e0f2fe, #f1f5f9 70%, #d9e7c3 70%);
+  }
+  .place-art.is-banner {
+    height: var(--art-h, 2.5rem);
+  }
+  .place-art.is-small {
+    height: var(--art-h, 2.25rem);
+    background: none;
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  /* The cinema seat buzzes briefly on load and when its card is hovered or
+     focused; never longer than five seconds, and not at all under reduced motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    .buzz,
+    .seat {
+      animation: buzz 0.18s linear 6;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+    :global(.place:hover) .buzz,
+    :global(.place:hover) .seat,
+    :global(.place:focus-within) .buzz,
+    :global(.place:focus-within) .seat {
+      animation: buzz 0.18s linear 8;
+    }
+  }
+  @keyframes buzz {
+    25% {
+      translate: -0.6px 0;
+    }
+    75% {
+      translate: 0.6px 0;
+    }
+  }
+</style>

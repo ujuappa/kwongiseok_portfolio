@@ -3,10 +3,10 @@
 // The characters themselves are listed in ./characters.ts.
 import { VISITORS, type CharacterId } from './characters';
 
-const KEYS = { character: 'kg:character', fallSeen: 'kg:fall-seen' } as const;
+const KEYS = { character: 'kg:character' } as const;
 
 // Storage can throw (private mode, blocked site data), so every access is guarded
-// and the site works without it: the visitor just sees the fall again.
+// and the site works without it: the visitor just picks a character again.
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -29,8 +29,3 @@ export function getCharacter(): CharacterId | null {
 }
 
 export const setCharacter = (id: CharacterId) => write(KEYS.character, id);
-
-/** True once the visitor has reached the ground, by falling or by skipping. */
-export const hasSeenFall = () => read(KEYS.fallSeen) === '1';
-
-export const markFallSeen = () => write(KEYS.fallSeen, '1');

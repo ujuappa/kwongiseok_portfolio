@@ -5,7 +5,7 @@ kind: internship
 date: 2026-07-23
 end: 2026-11-25
 location: Salt Lake City, Utah
-tags: [internship, ai, automation, project-management]
+tags: [office, internship, ai, automation, project-management]
 ---
 
 A combined software development and project management role, focused on using AI and software to automate the company's processes.

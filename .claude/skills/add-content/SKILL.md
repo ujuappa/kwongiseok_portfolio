@@ -5,7 +5,7 @@ description: Adds or edits an entry in this portfolio's content collections — 
 
 # Add content
 
-All text on the site lives in `src/content/`. Every layer (the fall, the village, the plain index at `/map/`) reads these files, so adding an entry here is the whole job. Never copy text into a scene or page.
+All text on the site lives in `src/content/`. Every layer (the village, the plain index at `/map/`) reads these files, so adding an entry here is the whole job. Never copy text into a scene or page.
 
 The schemas are in `src/content.config.ts`. If this skill and the schema disagree, the schema wins; fix this skill afterwards.
 
@@ -20,8 +20,8 @@ The schemas are in `src/content.config.ts`. If this skill and the schema disagre
 
 | Collection | Where it shows | Required fields beyond the base |
 |---|---|---|
-| `projects` | Forge (or Newsroom with the `newsroom` tag); clouds in the fall if `featured` | `summary` |
-| `experience` | Plain index; the fall's parachute beat shows work, internship, and education (not service) | `org`, `kind` |
+| `projects` | Its own landmark if it has `newsroom`, or is featured with a place-tag; otherwise the Forge | `summary` |
+| `experience` | The village place its place-tag names, and the plain index | `org`, `kind` |
 | `books` | 3D library | `author`, `status` |
 | `hobbies` | Garden | none |
 | `tastes` | Pixel house: music → studio, shows → theater room, food → kitchen | `category` |
@@ -69,7 +69,7 @@ links:
 - One bullet per distinct piece of work. Don't repeat the summary as the first bullet.
 ```
 
-- **Featured:** at most three projects can have `featured: true`. They are the clouds in the fall. A fourth fails the build with a message naming which to unset. Ask the user which one to drop rather than choosing. The current three are the resume projects.
+- **Featured:** at most three projects can have `featured: true`. A featured project with a place-tag gets its own landmark in the village. A fourth fails the build with a message naming which to unset. Ask the user which one to drop rather than choosing. The current three are the resume projects.
 - **Links:** every `url` must be a full URL. Private work has no links; leave `links` out.
 - **Status:** `active` shows as "in progress" on the plain index and puts the project on the forge's anvil.
 
@@ -154,13 +154,16 @@ tags: []
 
 Some tags place an entry in a village building instead of describing it. They're listed in `INTERNAL_TAGS` in `src/lib/content.ts` and are hidden from visitors by `publicTags()`.
 
-- **Current internal tags:** `newsroom` (puts a project in the Newsroom instead of the Forge).
+- **Current internal tags (place-tags):** `newsroom`, `cinema`, `clocktower`, `market`, `office`, `school`, `station`. They're `PLACE_TAGS` in `src/lib/content.ts`.
+- **Projects:** `newsroom` always gives a landmark. The other place-tags give one only to a featured project; anything else shows in the Forge.
+- **Experience entries take place-tags too:** `office` for the internship, `school` for education and teaching, `station` for service. Without one, the entry is only on the plain index.
+- **After adding a resume entry,** open `/` at 1280×720 and check the town still fits without scrolling.
 - **Adding a new one:** add it to `INTERNAL_TAGS` in the same change, or visitors will see it.
 - **Showing tags in new code:** always pass them through `publicTags()`.
 
 ## Drafts
 
-Set `draft: true` to keep an entry out of every page and the fall. Use it for:
+Set `draft: true` to keep an entry out of every page. Use it for:
 
 - entries waiting on details from the user, with a comment saying what's missing;
 - placeholder dates, with a comment saying the date is a placeholder.
@@ -186,6 +189,6 @@ If something fails the check, stop and tell the user what and why instead of wri
    - a malformed URL in `links` or `embed`;
    - more than three featured projects.
 2. Open `/map/` in the dev server and read the new entry as a visitor would: the dates, the tags (no internal tags showing), and the links.
-3. For a project or experience entry, also open `/` and use "Replay the fall" to see it in the fall.
+3. For a project, also open `/` and check that its building opens and no longer says "Coming soon".
 
 Empty-collection warnings during the build ("No files found matching…" and "The collection … does not exist or is empty") are expected for collections that have no entries yet.

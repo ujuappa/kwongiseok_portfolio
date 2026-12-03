@@ -5,7 +5,7 @@ kind: work
 date: 2024-06-01
 end: 2025-12-01
 location: Idaho
-tags: [mentoring, leadership]
+tags: [school, mentoring, leadership]
 ---
 
 - Mentored 100+ students on time management and study strategies.

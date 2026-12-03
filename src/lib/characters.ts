@@ -1,4 +1,4 @@
-// The characters: the one list the fall, the village, and the pixel house read.
+// The characters: the one list the village and the pixel house read.
 //
 // To add a character: put its sheets in characters/<id>/source/, run
 // `python scripts/characters/process.py`, and add one entry to ENTRIES.

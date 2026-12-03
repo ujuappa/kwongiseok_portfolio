@@ -5,7 +5,7 @@ kind: education
 date: 2026-12-01
 expected: true
 location: Rexburg, Idaho
-tags: [education]
+tags: [school, education]
 ---
 
 Related classes: Machine Learning, Object-Oriented Programming, and Data Structures.

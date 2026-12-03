@@ -1,5 +1,5 @@
 // Content collections: the single source of truth for every layer of the site
-// (plain pages, the fall, the village, the pixel house, the library).
+// (plain pages, the village, the pixel house, the library).
 // Scenes read these collections; they never hold their own copy of the text.
 import { defineCollection } from 'astro:content';
 import { file, glob } from 'astro/loaders';
@@ -23,7 +23,7 @@ const projects = defineCollection({
     ...base,
     summary: z.string(),
     links: z.array(link).default([]),
-    // Shown as clouds in the fall. At most three; enforced in src/lib/content.ts.
+    // The highlighted projects. At most three; enforced in src/lib/content.ts.
     featured: z.boolean().default(false),
     // Forge: finished pieces hang on the wall, the active one sits on the anvil.
     status: z.enum(['finished', 'active']).default('finished'),

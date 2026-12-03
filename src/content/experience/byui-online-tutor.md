@@ -5,7 +5,7 @@ kind: work
 date: 2023-01-01
 end: 2024-04-01
 location: Idaho
-tags: [teaching, python, java]
+tags: [school, teaching, python, java]
 ---
 
 - Diagnosed syntax and logic errors, guiding students to working solutions in 60-minute sessions.
