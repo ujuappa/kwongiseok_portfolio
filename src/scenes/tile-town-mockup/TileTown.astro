@@ -1,0 +1,656 @@
+---
+// MOCKUP: design 2, the top-down tile town. Not linked from the site.
+// It reads the same content as Village.astro and keeps its rules: one list of
+// places in priority order, labels from src/content/, works without
+// JavaScript. The difference is the layout: on wide screens the town is one
+// picture (art.ts) and each label sits at a fixed spot on it. Below 80rem the
+// list becomes the vertical street, and each place shows its own crop of the
+// same picture.
+//
+// The data code below is copied from Village.astro for the mockup. If this
+// design is chosen, it moves into one shared module.
+import Figure from '../village/Figure.astro';
+import { VISITORS } from '../../lib/characters';
+import {
+  entryAnchor,
+  getFeaturedProjects,
+  getProfile,
+  getPublished,
+  placeOf,
+  url,
+  type Place,
+} from '../../lib/content';
+import type { CollectionEntry } from 'astro:content';
+import { ART, ART_W, ART_H, OUTSKIRT_X } from './art';
+
+const profile = await getProfile();
+const featured = await getFeaturedProjects();
+const [projects, experience, books, hobbies, tastes, notes] = await Promise.all([
+  getPublished('projects'),
+  getPublished('experience'),
+  getPublished('books'),
+  getPublished('hobbies'),
+  getPublished('tastes'),
+  getPublished('notes'),
+]);
+
+interface Item {
+  title: string;
+  line?: string;
+  href: string;
+}
+const projectItem = (p: CollectionEntry<'projects'>): Item => ({
+  title: p.data.title,
+  line: p.data.summary,
+  href: url(`/map/#${entryAnchor('projects', p.id)}`),
+});
+const years = (d: CollectionEntry<'experience'>['data']) => {
+  const start = d.date.getUTCFullYear();
+  if (d.expected) return `Expected ${start}`;
+  if (d.kind === 'education' && !d.end) return `${start}`;
+  const end = d.end ? d.end.getUTCFullYear() : 'present';
+  return start === end ? `${start}` : `${start}–${end}`;
+};
+const experienceItem = (e: CollectionEntry<'experience'>): Item => ({
+  title: e.data.title,
+  line: `${e.data.org} · ${years(e.data)}`,
+  href: url(`/map/#${entryAnchor('experience', e.id)}`),
+});
+const landmarkOf = (p: CollectionEntry<'projects'>): Place | undefined => {
+  const place = placeOf(p.data.tags);
+  if (place === 'newsroom') return place;
+  return place && featured.some((f) => f.id === p.id) ? place : undefined;
+};
+const itemsAt = (place: Place): Item[] => [
+  ...projects.filter((p) => landmarkOf(p) === place).map(projectItem),
+  ...experience.filter((e) => placeOf(e.data.tags) === place).map(experienceItem),
+];
+const forge = projects.filter((p) => !landmarkOf(p)).map(projectItem);
+
+// Where each label sits on the 1280×720 map (x, y, width in page pixels), and
+// which part of the picture each place shows on phones (art pixels).
+const SPOTS: Record<Place, { x: number; y: number; w: number; crop: string }> = {
+  office: { x: 272, y: 490, w: 240, crop: '138 188 108 60' },
+  cinema: { x: 16, y: 490, w: 240, crop: '10 190 108 58' },
+  clocktower: { x: 784, y: 490, w: 240, crop: '412 188 68 60' },
+  market: { x: 1040, y: 490, w: 228, crop: '518 194 120 52' },
+  newsroom: { x: 16, y: 212, w: 232, crop: '0 48 124 60' },
+  school: { x: 404, y: 116, w: 360, crop: '124 54 80 96' },
+  station: { x: 952, y: 112, w: 316, crop: '384 56 256 110' },
+};
+const RANKED: Place[] = ['office', 'cinema', 'clocktower', 'market', 'newsroom', 'school', 'station'];
+const places = RANKED.map((place) => ({ place, items: itemsAt(place), spot: SPOTS[place] })).filter(
+  (p) => p.items.length > 0,
+);
+
+const map = (section: string) => url(`/map/#${section}`);
+const outskirts = [
+  { place: 'library', name: 'Library', holds: 'Books', href: books.length ? map('books') : null },
+  { place: 'garden', name: 'Garden', holds: 'Hobbies', href: hobbies.length ? map('hobbies') : null },
+  {
+    place: 'house',
+    name: 'Pixel house',
+    holds: 'Food, music, shows',
+    href: tastes.length ? map('tastes') : notes.length ? map('notes') : null,
+  },
+  { place: 'forge', name: 'Forge', holds: 'More projects', href: forge.length ? map('projects') : null },
+  { place: 'mailbox', name: 'Mailbox', holds: 'Contact', href: null },
+  { place: 'lot', name: 'Empty lot', holds: 'Art studio', href: null },
+] as const;
+
+const contact = profile.links.find((l) => /linkedin/i.test(l.label)) ?? profile.links[0];
+const at = (x: number, y: number, w: number) => `--x:${x};--y:${y};--w:${w}`;
+---
+
+<div class="tt" data-town>
+  <!-- The picture, drawn once. The map and every phone crop reuse it. -->
+  <svg class="tt-defs" width="0" height="0" aria-hidden="true">
+    <defs><g id="tt-art" shape-rendering="crispEdges" set:html={ART} /></defs>
+  </svg>
+
+  <nav class="links" aria-label="Shortcuts">
+    <a href={url('/map/')}>Plain résumé</a>
+  </nav>
+
+  <main id="main" class="tt-map">
+    <svg class="tt-art" viewBox={`0 0 ${ART_W} ${ART_H}`} aria-hidden="true"><use href="#tt-art" /></svg>
+
+    <header class="sign at" style={at(16, 8, 1248)}>
+      <div class="sign-main">
+        <h1>{profile.name}</h1>
+        <p class="tagline">{profile.tagline}</p>
+        <p class="sign-meta">
+          {contact && <a href={contact.url} rel="me">{contact.label}</a>}
+          <a class="wide-only" href={url('/map/')}>Plain résumé</a>
+        </p>
+      </div>
+      {
+        profile.skills.length > 0 && (
+          <div class="signboard">
+            <a class="label-title" href={map('skills')}>
+              Skills<span class="go" aria-hidden="true"> →</span>
+            </a>{' '}
+            <span>{profile.skills.flatMap((s) => s.items).join(' · ')}</span>
+            {profile.languages.length > 0 && <span class="languages">{profile.languages.join(' · ')}</span>}
+          </div>
+        )
+      }
+    </header>
+
+    <h2 id="map-title" class="visually-hidden">The town: places in order of importance</h2>
+
+    <div class="square at" style={at(512, 392, 256)}>
+      <div class="walkers" aria-hidden="true">
+        {
+          VISITORS.map((c) => (
+            <div class="walker" data-walker={c.id} style={`--c:${c.color}`} hidden>
+              {c.walk ? (
+                <span
+                  class="walker-sprite"
+                  style={
+                    `--ratio:${c.walk.cell[0]}/${c.walk.cell[1]};--cols:${c.walk.cols};` +
+                    `--rows:${c.walk.rows};--sheet:url('${c.walk.src}')`
+                  }
+                />
+              ) : (
+                <Figure class="walker-sprite" />
+              )}
+            </div>
+          ))
+        }
+      </div>
+      <button type="button" class="pick-button" data-pick-open aria-expanded="false" hidden>
+        Pick a character for your visit
+      </button>
+      <form class="pick" data-pick aria-labelledby="pick-title" hidden>
+        <h3 id="pick-title">Pick a character</h3>
+        <fieldset>
+          <legend class="visually-hidden">Characters</legend>
+          <div class="pick-options">
+            {
+              VISITORS.map((c) => (
+                <label class="pick-option" style={`--c:${c.color}`}>
+                  <input type="radio" name="character" value={c.id} />
+                  {c.portrait ? (
+                    <img
+                      class="pick-figure"
+                      src={c.portrait.src}
+                      width={c.portrait.w}
+                      height={c.portrait.h}
+                      alt={c.description}
+                    />
+                  ) : (
+                    <Figure class="pick-figure pick-placeholder" />
+                  )}
+                  <span>{c.name}</span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+        <div class="pick-actions">
+          <button type="submit" class="pick-confirm" data-pick-confirm disabled>Choose</button>
+          <button type="button" class="pick-cancel" data-pick-cancel>Cancel</button>
+        </div>
+      </form>
+    </div>
+
+    <ol class="places" role="list" aria-labelledby="map-title">
+      {
+        places.map(({ place, items, spot }) => (
+          <li
+            class:list={['place', 'at', items.length === 1 ? 'is-single' : 'is-multi']}
+            data-place={place}
+            style={at(spot.x, spot.y, spot.w)}
+          >
+            <svg class="crop" viewBox={spot.crop} aria-hidden="true">
+              <use href="#tt-art" />
+            </svg>
+            <div class="label">
+              {items.length === 1 ? (
+                <>
+                  <a class="label-title" href={items[0].href}>
+                    {items[0].title}
+                    <span class="go" aria-hidden="true"> →</span>
+                  </a>
+                  {items[0].line && <span class="label-line">{items[0].line}</span>}
+                </>
+              ) : (
+                <ul role="list">
+                  {items.map((it) => (
+                    <li>
+                      <a class="label-title" href={it.href}>
+                        {it.title}
+                        <span class="go" aria-hidden="true"> →</span>
+                      </a>
+                      {it.line && <span class="label-line">{it.line}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+
+    <ol class="outskirts" role="list" aria-label="Edge of town">
+      {
+        outskirts.map((o) => (
+          <li class="outpost at" style={at(OUTSKIRT_X[o.place] * 2 + 52, 652, 148)}>
+            <svg class="crop" viewBox={`${OUTSKIRT_X[o.place] - 2} 314 30 32`} aria-hidden="true">
+              <use href="#tt-art" />
+            </svg>
+            {o.href ? (
+              <a class="label-title" href={o.href}>
+                {o.name}
+                <span class="outpost-holds">{o.holds}</span>
+              </a>
+            ) : (
+              <span class="outpost-soon">
+                {o.name} <span class="soon-tag">soon</span>
+                <span class="outpost-holds">{o.holds}</span>
+              </span>
+            )}
+          </li>
+        ))
+      }
+    </ol>
+  </main>
+</div>
+
+<script>
+  import '../village/village';
+</script>
+
+<style>
+  .tt {
+    --ink: #3b2b2e;
+    --paper: #fffdf7;
+    display: flow-root;
+    min-height: 100svh;
+    background: #5f9e3c;
+    color: var(--fg);
+  }
+  .tt-defs {
+    position: absolute;
+    overflow: hidden;
+  }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .links {
+    position: fixed;
+    top: 0.6rem;
+    right: 0.75rem;
+    z-index: 20;
+    padding: 0.3rem 0.9rem;
+    border: 3px solid var(--ink);
+    background: var(--paper);
+    box-shadow: 3px 3px 0 rgb(59 43 46 / 0.35);
+    font-size: 0.9rem;
+  }
+
+  /* Every board in town: cream paper, a dark pixel outline, a hard shadow. */
+  .sign,
+  .place,
+  .outpost {
+    border: 3px solid var(--ink);
+    background: var(--paper);
+    box-shadow: 3px 3px 0 rgb(59 43 46 / 0.35);
+  }
+
+  /* ---------- The town sign ---------- */
+  .sign {
+    margin: 3.25rem 1rem 0.75rem;
+    padding: 0.45rem 0.8rem;
+    border-color: #8b5e34;
+  }
+  .sign h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.15;
+  }
+  .tagline,
+  .sign-meta {
+    margin: 0.1rem 0 0;
+  }
+  .sign-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    color: var(--muted);
+  }
+  .signboard {
+    margin-top: 0.4rem;
+    line-height: 1.4;
+  }
+  .languages {
+    display: block;
+    color: var(--muted);
+  }
+  .wide-only {
+    display: none;
+  }
+
+  /* ---------- Labels ---------- */
+  .places,
+  .outskirts,
+  .label ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .place {
+    position: relative;
+  }
+  .label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.3rem 0.6rem 0.4rem;
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .label-title {
+    font-weight: 700;
+    color: var(--fg);
+    text-decoration: none;
+  }
+  .label-title:hover,
+  .label-title:focus-visible {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .label-line {
+    color: var(--muted);
+  }
+  .is-multi .label-line {
+    display: block;
+  }
+  .is-multi .label-title {
+    display: inline-block;
+    min-height: 1.5rem;
+  }
+  .go {
+    color: var(--accent);
+  }
+  .is-single .label-title::after,
+  .outpost .label-title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .is-single:has(.label-title:focus-visible),
+  .outpost:has(.label-title:focus-visible) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .place:hover {
+    translate: 0 -2px;
+  }
+
+  .outpost {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.2rem 0.5rem;
+    line-height: 1.2;
+  }
+  .outpost-soon {
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .soon-tag {
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+  .outpost-holds {
+    display: block;
+    font-weight: 400;
+    font-size: 0.875rem;
+    color: var(--muted);
+  }
+
+  /* ---------- Crops of the picture (phones) ---------- */
+  .crop {
+    display: block;
+    width: 100%;
+    height: 6.5rem;
+    background: #8fcf5b;
+    border-bottom: 3px solid var(--ink);
+  }
+  .outpost .crop {
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+  }
+
+  /* ---------- Phones and small screens: the vertical street ---------- */
+  .tt-art {
+    display: none;
+  }
+  .places {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0 1rem;
+  }
+  .outskirts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 1.5rem;
+  }
+
+  /* ---------- The square and the character pick ---------- */
+  .square {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    padding: 0 1rem 0.75rem;
+  }
+  .walkers {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    height: 6.5rem;
+  }
+  .walkers:not(:has(.walker:not([hidden]))) {
+    display: none;
+  }
+  .walker {
+    position: relative;
+    height: 100%;
+    color: var(--c);
+  }
+  .walker[hidden] {
+    display: none;
+  }
+  .walker :global(.walker-sprite) {
+    position: relative;
+    display: block;
+    height: 100%;
+    aspect-ratio: var(--ratio, 3 / 4);
+    background: var(--sheet) 0 0 / calc(var(--cols) * 100%) calc(var(--rows) * 100%) no-repeat;
+  }
+  .pick-button,
+  .pick-confirm,
+  .pick-cancel {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 0.3rem 0.9rem;
+    border: 3px solid var(--ink);
+    cursor: pointer;
+  }
+  .pick-button {
+    background: var(--paper);
+    color: var(--accent);
+    font-weight: 700;
+    box-shadow: 3px 3px 0 rgb(59 43 46 / 0.35);
+  }
+  .pick-button[hidden],
+  .pick[hidden] {
+    display: none;
+  }
+  .pick-button:focus-visible,
+  .pick-confirm:focus-visible,
+  .pick-cancel:focus-visible {
+    outline: 3px solid var(--fg);
+    outline-offset: 2px;
+  }
+  .pick {
+    position: absolute;
+    bottom: calc(100% + 0.5rem);
+    left: 50%;
+    z-index: 15;
+    width: min(22rem, 92vw);
+    translate: -50% 0;
+    padding: 0.75rem 1rem 0.9rem;
+    border: 3px solid var(--ink);
+    background: var(--paper);
+    box-shadow: 4px 4px 0 rgb(59 43 46 / 0.35);
+    text-align: center;
+  }
+  .pick h3 {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+  }
+  .pick fieldset {
+    border: 0;
+    margin: 0 0 0.75rem;
+    padding: 0;
+  }
+  .pick-options {
+    display: flex;
+    justify-content: center;
+    gap: 0.6rem;
+  }
+  .pick-option {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.4rem 0.6rem;
+    border: 2px solid var(--line);
+    cursor: pointer;
+    font-size: 0.875rem;
+  }
+  .pick-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .pick-option:has(input:checked) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .pick-option:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .pick-option :global(.pick-figure) {
+    display: block;
+    width: auto;
+    height: 5.5rem;
+  }
+  .pick-option :global(.pick-placeholder) {
+    width: 4rem;
+    color: var(--c);
+  }
+  .pick-actions {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+  .pick-confirm {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+  }
+  .pick-confirm:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .pick-cancel {
+    background: var(--paper);
+    color: var(--fg);
+  }
+
+  /* ---------- Wide screens: one picture, labels at fixed spots ---------- */
+  @media (min-width: 80rem) {
+    .tt-map {
+      position: relative;
+      /* 16:9, at least 1280×720; scrolls a little on short windows. */
+      width: min(100%, max(80rem, calc(100svh * 16 / 9)));
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+    }
+    .tt-art {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .at {
+      position: absolute;
+      left: calc(var(--x) / 1280 * 100%);
+      top: calc(var(--y) / 720 * 100%);
+      width: calc(var(--w) / 1280 * 100%);
+      margin: 0;
+    }
+    .places,
+    .outskirts {
+      display: contents;
+    }
+    .crop {
+      display: none;
+    }
+    .sign {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 40rem);
+      column-gap: 1.25rem;
+      align-items: start;
+    }
+    .signboard {
+      margin-top: 0;
+    }
+    .languages {
+      font-size: 0.875rem;
+    }
+    /* The plain-index link moves into the sign. */
+    .links {
+      display: none;
+    }
+    .wide-only {
+      display: inline;
+    }
+    .square {
+      height: calc(244 / 720 * 100%);
+      padding: 0 0 0.5rem;
+    }
+    .walkers {
+      position: absolute;
+      top: 0;
+      left: 0.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .place:hover {
+      translate: none;
+    }
+  }
+</style>
